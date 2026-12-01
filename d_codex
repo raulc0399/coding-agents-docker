@@ -41,8 +41,11 @@ COMPOSE_ARGS=(-f "${COMPOSE_FILE}")
 PORT_ARGS=()
 if [[ "${CODEX_HOST_NETWORK:-}" == "true" ]]; then
   COMPOSE_ARGS+=(-f "${HOST_NETWORK_COMPOSE_FILE}")
-elif [[ -n "${CODEX_PORT:-}" ]]; then
-  PORT_ARGS=(-p "${CODEX_PORT}:${CODEX_PORT}")
+else
+  agent_port_args PORT_ARGS
+  if [[ -n "${CODEX_PORT:-}" ]]; then
+    PORT_ARGS+=(-p "${CODEX_PORT}:${CODEX_PORT}")
+  fi
 fi
 
 # Load the host MCP token for the Codex container.

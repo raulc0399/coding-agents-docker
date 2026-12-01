@@ -32,6 +32,7 @@ $TerraformMount = Get-AgentConfigMountArgs $TerraformConfigDir '/home/agent/.ter
 $TerraformConfigMount = Get-AgentConfigFileMountArgs $TerraformConfigFile '/home/agent/.terraformrc'
 $ConfigFileMount = Get-AgentConfigFileMountArgs $ClaudeConfigJson '/home/agent/.claude.json'
 $AgentArgs    = Get-AgentInstructionsArgs $HostWorkdir '/home/agent/.claude/CLAUDE.md'
+$PortArgs     = Get-AgentPortArgs
 
 $HostMcpToken = Get-Content -Raw "$HOME\.config\mcp-runner\token"
 if ($null -eq $HostMcpToken) { $HostMcpToken = "" }
@@ -46,7 +47,7 @@ $env:HOST_MCP_TOKEN    = $HostMcpToken
 docker compose -f $ComposeFile run --rm -d --entrypoint sleep --name $ContainerName `
   --label "${AGENT_CONTAINER_LABEL}=claude" `
   --label "${AGENT_WORKDIR_LABEL}=$HostWorkdir" `
-  @EnvMounts @ConfigMount @AzureMount @TerraformMount @TerraformConfigMount @ConfigFileMount @AgentArgs `
+  @EnvMounts @ConfigMount @AzureMount @TerraformMount @TerraformConfigMount @ConfigFileMount @AgentArgs @PortArgs `
   claude infinity | Out-Null
 
 docker exec -it $ContainerName claude-entrypoint

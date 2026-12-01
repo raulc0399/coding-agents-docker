@@ -2,6 +2,7 @@
 
 $AGENT_CONTAINER_LABEL = 'coding-agents.agent'
 $AGENT_WORKDIR_LABEL = 'coding-agents.workdir'
+$DEFAULT_AGENT_PORT = 5175
 
 $SECRET_FILE_NAMES = @(
   '.env', '.envrc', '.npmrc', '.yarnrc', '.yarnrc.yml',
@@ -78,6 +79,16 @@ function Get-AgentConfigFileMountArgs {
   if (-not (Test-Path $HostFile)) { New-Item -ItemType File -Path $HostFile -Force | Out-Null }
 
   return @('-v', "${HostFile}:${ContainerFile}")
+}
+
+# Returns -p <port>:<port> from AGENT_PORT ('true' = DEFAULT_AGENT_PORT); empty when unset
+function Get-AgentPortArgs {
+  $port = $env:AGENT_PORT
+  if ([string]::IsNullOrEmpty($port)) { return @() }
+  if ($port -eq 'true') { $port = "$DEFAULT_AGENT_PORT" }
+  if ($port -notmatch '^\d+$') { throw "AGENT_PORT must be 'true' or a port number, got '$($env:AGENT_PORT)'" }
+
+  return @('-p', "${port}:${port}")
 }
 
 function Find-AgentContainer {

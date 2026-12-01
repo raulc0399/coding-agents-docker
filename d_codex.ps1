@@ -35,8 +35,11 @@ $ComposeArgs = @('-f', $ComposeFile)
 $PortArgs    = @()
 if ($env:CODEX_HOST_NETWORK -eq 'true') {
   $ComposeArgs += @('-f', $HostNetworkComposeFile)
-} elseif (-not [string]::IsNullOrEmpty($env:CODEX_PORT)) {
-  $PortArgs = @('-p', "$($env:CODEX_PORT):$($env:CODEX_PORT)")
+} else {
+  $PortArgs = @(Get-AgentPortArgs)
+  if (-not [string]::IsNullOrEmpty($env:CODEX_PORT)) {
+    $PortArgs += @('-p', "$($env:CODEX_PORT):$($env:CODEX_PORT)")
+  }
 }
 
 $HostMcpToken = Get-Content -Raw "$HOME\.config\mcp-runner\token"

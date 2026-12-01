@@ -3,6 +3,7 @@
 
 AGENT_CONTAINER_LABEL="coding-agents.agent"
 AGENT_WORKDIR_LABEL="coding-agents.workdir"
+DEFAULT_AGENT_PORT=5175
 
 env_null_mounts() {
   local src_dir="$1"
@@ -91,6 +92,27 @@ agent_config_file_mount_args() {
   mkdir -p "$(dirname "$host_file")"
   touch "$host_file"
   args_ref+=("-v" "${host_file}:${container_file}")
+}
+
+# Populates the provided array with -p <port>:<port> from AGENT_PORT ("true" = DEFAULT_AGENT_PORT); empty when unset
+agent_port_args() {
+  local -n args_ref="$1"
+  local port="${AGENT_PORT:-}"
+
+  args_ref=()
+
+  if [[ -z "$port" ]]; then
+    return
+  fi
+  if [[ "$port" == "true" ]]; then
+    port="$DEFAULT_AGENT_PORT"
+  fi
+  if [[ ! "$port" =~ ^[0-9]+$ ]]; then
+    echo "AGENT_PORT must be 'true' or a port number, got '${AGENT_PORT}'" >&2
+    exit 1
+  fi
+
+  args_ref+=("-p" "${port}:${port}")
 }
 
 find_agent_container() {

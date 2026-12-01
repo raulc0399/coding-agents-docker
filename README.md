@@ -83,7 +83,16 @@ To use host networking for a local OAuth callback, enable host networking in Doc
 CODEX_HOST_NETWORK=true d_codex
 ```
 
-`CODEX_HOST_NETWORK` takes precedence over `CODEX_PORT`.
+`CODEX_HOST_NETWORK` takes precedence over `CODEX_PORT` and `AGENT_PORT`.
+
+To publish a port from a new Claude or Codex container to the same host port (off by default; `true` = 5175):
+
+```bash
+AGENT_PORT=true d_claude
+AGENT_PORT=3000 d_codex
+```
+
+Only one container can bind a given host port; attaching to a running container keeps its original ports.
 
 To rebuild all agent images after changing Dockerfiles or compose configuration:
 

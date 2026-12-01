@@ -36,6 +36,8 @@ CONFIG_FILE_MOUNT=()
 agent_config_file_mount_args "${CLAUDE_CONFIG_JSON:-${HOME}/.claude.json}" "/home/agent/.claude.json" CONFIG_FILE_MOUNT
 AGENT_ARGS=()
 agent_instructions_args "${HOST_WORKDIR}" "/home/agent/.claude/CLAUDE.md" AGENT_ARGS
+PORT_ARGS=()
+agent_port_args PORT_ARGS
 
 # Load the host MCP token for the Claude container.
 HOST_MCP_TOKEN="$(<"${HOME}/.config/mcp-runner/token")"
@@ -56,6 +58,7 @@ docker compose -f "${COMPOSE_FILE}" run --rm -d --entrypoint sleep --name "${CON
   "${TERRAFORM_CONFIG_MOUNT[@]+"${TERRAFORM_CONFIG_MOUNT[@]}"}" \
   "${CONFIG_FILE_MOUNT[@]+"${CONFIG_FILE_MOUNT[@]}"}" \
   "${AGENT_ARGS[@]+"${AGENT_ARGS[@]}"}" \
+  "${PORT_ARGS[@]+"${PORT_ARGS[@]}"}" \
   claude infinity >/dev/null
 
 docker exec -it "${CONTAINER_NAME}" claude-entrypoint || true
