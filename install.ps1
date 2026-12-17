@@ -19,5 +19,5 @@ if ($userPath -notlike "*$ScriptDir*") {
 }
 
 Write-Host ""
-Write-Host "Done. You can now run d_claude.ps1, d_codex.ps1, d_copilot.ps1, rebuild_containers.ps1 from any directory."
+Write-Host "Done. You can now run d_claude.ps1, d_codex.ps1, d_pi.ps1, rebuild_containers.ps1 from any directory."
 Write-Host "Note: open a new terminal for the PATH change to take effect in other sessions."

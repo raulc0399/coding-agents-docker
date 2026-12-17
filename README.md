@@ -1,6 +1,6 @@
 # Coding Agents Docker
 
-Run AI coding agents (Claude, Codex, Copilot) in isolated Docker containers with your current working directory mounted as `/workspace`.
+Run AI coding agents (Claude, Codex, Pi) in isolated Docker containers with your current working directory mounted as `/workspace/<project>`.
 
 ## Prerequisites
 
@@ -38,26 +38,25 @@ Run any agent from any directory on your machine:
 ```bash
 d_claude    # Claude Code (Anthropic)
 d_codex     # Codex (OpenAI)
-d_copilot   # Copilot (GitHub)
-rebuild_containers   # Rebuild all agent images
+d_pi        # Pi
 ```
 
-All three images include `tmux`. `d_claude` and `d_codex` automatically start their CLIs in tmux sessions named `claude` and `codex`, each in its own container, with the existing CLI flags.
+All three images include `tmux`. `d_claude`, `d_codex` and `d_pi` automatically start their CLIs in tmux sessions named `claude`, `codex` and `pi`, each in its own container, with the existing CLI flags.
 
-Claude and Codex use `LANG=C.UTF-8` and `tmux -u` for UTF-8 character output. Their `/etc/tmux.conf` enables focus reporting, 256-color panes, and RGB output, assuming a truecolor host terminal as specified by `COLORTERM=truecolor`. Press `Ctrl+b`, then `d` to detach; the container and CLI keep running. Run `d_claude` or `d_codex` again from the same project directory and choose `a` to reconnect, `k` to replace the container, or `n` to start an additional one. Containers are matched by agent and full host directory path.
+All three agents use `LANG=C.UTF-8` and `tmux -u` for UTF-8 character output. Their `/etc/tmux.conf` enables focus reporting, 256-color panes, and RGB output, assuming a truecolor host terminal as specified by `COLORTERM=truecolor`. Press `Ctrl+b`, then `d` to detach; the container and CLI keep running. Run `d_claude`, `d_codex` or `d_pi` again from the same project directory and choose `a` to reconnect, `k` to replace the container, or `n` to start an additional one. Containers are matched by agent and full host directory path.
 
 Claude also sets `CLAUDE_CODE_TMUX_TRUECOLOR=1` to disable its own 256-color limit inside tmux, preserving truecolor UI colors such as the logo.
 
 After exiting the CLI, the launcher stops and removes the container; a detached session keeps it running. Use `docker ps` to find a detached container's name, then `docker stop <container-name>` to stop and remove it. Existing containers retain their original image, mounts, and environment; stop them before changing configuration or using rebuilt images.
 
-The current working directory is automatically mounted as `/workspace` inside the container.
-Agent configuration is persisted in your host home directory (`~/.claude`, `~/.codex`, `~/.agents`, `~/.copilot`), so setup does not need to be repeated on every start.
+The current working directory is automatically mounted as `/workspace/<project>` inside the container.
+Agent configuration is persisted in your host home directory (`~/.claude`, `~/.codex`, `~/.agents`, `~/.pi`), so setup does not need to be repeated on every start.
 
-Codex and Claude include Azure CLI (`az`). Their launchers mount the host's `~/.azure` directory at `/home/agent/.azure`, preserving Azure configuration and container logins across runs. Set `AZURE_CONFIG_DIR` on the host to use a different directory.
+All three images include Azure CLI (`az`). Their launchers mount the host's `~/.azure` directory at `/home/agent/.azure`, preserving Azure configuration and container logins across runs. Set `AZURE_CONFIG_DIR` on the host to use a different directory.
 
-To sign in from inside either container, run `az login --use-device-code` and follow the browser instructions. Host credentials may require a separate container login, particularly when the host uses Windows credential encryption.
+To sign in from inside any container, run `az login --use-device-code` and follow the browser instructions. Host credentials may require a separate container login, particularly when the host uses Windows credential encryption.
 
-Codex and Claude also include Terraform. Their launchers mount host `~/.terraform.d` and `~/.terraformrc` at `/home/agent/.terraform.d` and `/home/agent/.terraformrc`, preserving `terraform login` credentials and CLI settings. On Windows, the host paths are `%APPDATA%/terraform.d` and `%APPDATA%/terraform.rc`. Set `TF_CLI_CONFIG_FILE` on the host to mount an alternate CLI configuration file. Paths referenced inside that file must be valid inside the Linux container.
+All three images also include Terraform. Their launchers mount host `~/.terraform.d` and `~/.terraformrc` at `/home/agent/.terraform.d` and `/home/agent/.terraformrc`, preserving `terraform login` credentials and CLI settings. On Windows, the host paths are `%APPDATA%/terraform.d` and `%APPDATA%/terraform.rc`. Set `TF_CLI_CONFIG_FILE` on the host to mount an alternate CLI configuration file. Paths referenced inside that file must be valid inside the Linux container.
 
 To use an alternate Claude config directory or state file, set the corresponding env vars (defaults shown):
 
@@ -70,6 +69,10 @@ To use an alternate Codex config directory (default shown):
 ```bash
 CODEX_CONFIG_DIR=~/.codex d_codex
 ```
+
+Pi is installed with `curl -fsSL https://pi.dev/install.sh | sh`. Run `d_pi` and use `/login` to sign in. Set `PI_CONFIG_DIR` to override the host directory mounted at `/home/agent/.pi`. Pi and Codex also mount `~/.agents` at `/home/agent/.agents`.
+
+On startup, Pi configures `host_mcp` and `prism` in the mounted `~/.pi/agent/mcp.json`. The launcher reads `~/.config/mcp-runner/token` into `HOST_MCP_TOKEN` for `http://host.docker.internal:7331/mcp`. Use `/mcp` to check connections.
 
 To publish one Codex container port to the same host port:
 
@@ -85,7 +88,7 @@ CODEX_HOST_NETWORK=true d_codex
 
 `CODEX_HOST_NETWORK` takes precedence over `CODEX_PORT` and `AGENT_PORT`.
 
-To publish a port from a new Claude or Codex container to the same host port (off by default; `true` = 5175):
+To publish a port from a new Claude, Codex or Pi container to the same host port (off by default; `true` = 5175):
 
 ```bash
 AGENT_PORT=true d_claude
@@ -94,13 +97,13 @@ AGENT_PORT=3000 d_codex
 
 Only one container can bind a given host port; attaching to a running container keeps its original ports.
 
-To rebuild all agent images after changing Dockerfiles or compose configuration:
+After changing Dockerfiles or Compose configuration, run this command from the repository root to rebuild all images.
 
 ```bash
-rebuild_containers
+./rebuild_containers
 ```
 
-To apply this tmux update, stop existing Claude/Codex containers with `docker stop <container-name>`, rebuild, then run `d_claude` or `d_codex` to create new containers. Rebuilding alone does not update existing containers.
+To apply this tmux update, stop existing agent containers with `docker stop <container-name>`, rebuild, then run `d_claude`, `d_codex` or `d_pi` to create new containers. Rebuilding alone does not update existing containers.
 
 ### Website and native app access
 
@@ -110,12 +113,6 @@ Rebuild from this repository on your Docker host, then start a new agent session
 
 ```bash
 ./rebuild_containers
-```
-
-The rebuild script currently skips Copilot. To rebuild that image too:
-
-```bash
-docker build -t d_copilot copilot
 ```
 
 #### Websites
@@ -163,7 +160,7 @@ export AGENT_DEVICE_DAEMON_AUTH_TOKEN
 d_codex
 ```
 
-Use `d_claude` or `d_copilot` instead as needed. All three Compose files forward these variables. If the device host is a different machine, replace `host.docker.internal` with its reachable address or use an HTTPS tunnel as described in the [remote proxy guide](https://oss.callstack.com/agent-device/docs/remote-proxy).
+Use `d_claude` or `d_pi` instead as needed. All three Compose files forward these variables. If the device host is a different machine, replace `host.docker.internal` with its reachable address or use an HTTPS tunnel as described in the [remote proxy guide](https://oss.callstack.com/agent-device/docs/remote-proxy).
 
 Ask the agent:
 
@@ -191,34 +188,36 @@ You can provide a Markdown file with custom instructions for the agent:
 ```bash
 AGENTS_MD_PATH=/path/to/instructions.md d_claude
 AGENTS_MD_PATH=/path/to/instructions.md d_codex
-AGENTS_MD_PATH=/path/to/instructions.md d_copilot
+AGENTS_MD_PATH=/path/to/instructions.md d_pi
 ```
 
 The file is mounted read-only into the global instructions location each agent expects:
 
 - Claude: `~/.claude/CLAUDE.md`
 - Codex: `~/.codex/AGENTS.md`
-- Copilot: `~/.copilot/copilot-instructions.md`
+- Pi: `~/.pi/agent/AGENTS.md`
 
 the following aliases can be added:
 
 ```bash
 alias claude_session='AGENTS_MD_PATH=~/<path to agents file>/AGENTS.md d_claude'
 alias codex_session='CODEX_CONFIG_DIR=~/.codex_session AGENTS_MD_PATH=~/<path to agents file>/AGENTS.md d_codex'
-alias copilot_session='AGENTS_MD_PATH=~/<path to agents file>/AGENTS.md d_copilot'
+alias pi_session='AGENTS_MD_PATH=~/<path to agents file>/AGENTS.md d_pi'
 ```
 
 ### Prism
 
-The Claude and Codex images include the [Prism](../agents_setup/features/prism/README.md) binary (`/usr/local/bin/prism`) and its native plugin (`/opt/prism/plugins/claude`, `/opt/prism/plugins/codex`). It is built from `../agents_setup/features/prism`, next to this repository; set `PRISM_SRC` to use another checkout:
+All three images include the [Prism](../agents_setup/features/prism/README.md) binary (`/usr/local/bin/prism`). Claude and Codex include the native plugin (`/opt/prism/plugins/claude`, `/opt/prism/plugins/codex`). It is built from `../agents_setup/features/prism`, next to this repository; set `PRISM_SRC` to use another checkout:
 
 ```bash
 PRISM_SRC=/path/to/agents_setup/features/prism ./rebuild_containers
 ```
 
-The entrypoints register the `prism-local` marketplace and install `prism@prism-local` in the mounted config directory at every start. That registration points to the container path, so use a separate `CLAUDE_CONFIG_DIR` / `CODEX_CONFIG_DIR` if the same config is also used by a CLI on the host. After changing Prism, run `rebuild_containers` and start new containers.
+The Claude and Codex entrypoints register the `prism-local` marketplace and install `prism@prism-local` in the mounted config directory at every start. That registration points to the container path, so use a separate `CLAUDE_CONFIG_DIR` / `CODEX_CONFIG_DIR` if the same config is also used by a CLI on the host. After changing Prism, run `./rebuild_containers` from the repository root and start new containers.
 
 Run the Prism desktop app on the host ([build and install](../agents_setup/features/prism/app/README.md)); the bridge finds it through the pairing files `~/.claude/prism/app.json` and `~/.codex/prism/app.json`. `PRISM_APP_FILE` and `PRISM_APP_HOST` are forwarded to the containers.
+
+Pi starts `prism mcp` over stdio. For desktop pairing, place the pairing file at `~/.pi/prism/app.json` on the host and run `PRISM_APP_FILE=/home/agent/.pi/prism/app.json d_pi`.
 
 ## Security
 
@@ -230,7 +229,7 @@ Run the Prism desktop app on the host ([build and install](../agents_setup/featu
   secrets.json
   config/api_keys.yml
   ```
-- Containers are removed when stopped (`--rm`); Claude/Codex containers stay running after tmux detaches and stop when the CLI exits.
+- Containers are removed when stopped (`--rm`); agent containers stay running after tmux detaches and stop when the CLI exits.
 
 ### Statusline customisation
 

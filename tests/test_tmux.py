@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI_FLAGS = {
     "claude": ["--dangerously-skip-permissions"],
     "codex": ["--no-daemon", "--no-alt-screen", "--dangerously-bypass-approvals-and-sandbox"],
+    "pi": [],
 }
 MOCK_COMMAND = """#!/usr/bin/env python3
 import json
@@ -45,7 +46,7 @@ class TmuxStartupTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
         self.log = self.directory / "commands.jsonl"
-        for command in ("tmux", "claude", "codex", "node", "docker"):
+        for command in ("tmux", "claude", "codex", "pi", "node", "docker"):
             executable = self.directory / command
             executable.write_text(MOCK_COMMAND)
             executable.chmod(0o755)
@@ -68,6 +69,19 @@ class TmuxStartupTests(unittest.TestCase):
             with self.subTest(agent=agent):
                 _, commands = self.run_script(str(ROOT / agent / "entrypoint.sh"))
                 self.assertEqual(commands[-1], ["tmux", "-u", "new", "-A", "-s", agent, agent, *flags])
+
+    def test_pi_configures_mcp_and_checks_default_provider(self):
+        config = Path(self.env["HOME"]) / ".pi/agent"
+        config.mkdir(parents=True)
+        (config / "settings.json").write_text('{"defaultProvider":"openai"}')
+        self.env["HOST_MCP_TOKEN"] = "test-token"
+
+        _, commands = self.run_script(str(ROOT / "pi/entrypoint.sh"))
+        self.assertIn(["pi", "auth", "check", "--provider", "openai"], commands)
+        self.assertIn(["pi", "mcp", "add", "host_mcp", "--url", "http://host.docker.internal:7331/mcp",
+                       "--bearer-token-env-var", "HOST_MCP_TOKEN"], commands)
+        self.assertTrue(any(command[:4] == ["pi", "mcp", "add", "prism"]
+                            and command[-3:] == ["--", "prism", "mcp"] for command in commands))
 
     def test_existing_sessions_reattach_without_reconfiguring_agent(self):
         self.env["MOCK_SESSION"] = "1"
@@ -112,6 +126,29 @@ class TmuxStartupTests(unittest.TestCase):
                 commands = self.run_script_with_terminal_input("n\n", str(ROOT / f"d_{agent}"))
                 self.assertIn("compose", [command[1] for command in commands if command[0] == "docker"])
                 self.assertIn(["docker", "exec", "-it", f"{base}-1", f"{agent}-entrypoint"], commands)
+
+    def test_installed_rebuild_script_uses_repository_compose_files(self):
+        installed = self.directory / "rebuild_containers"
+        installed.symlink_to(ROOT / "rebuild_containers")
+        _, commands = self.run_script(str(installed))
+        for agent in CLI_FLAGS:
+            self.assertIn(["docker", "compose", "-f", str(ROOT / agent / "docker-compose.yml"),
+                           "build", "--pull", "--no-cache"], commands)
+
+    def test_pi_mounts_config_instructions_and_masks_secrets(self):
+        config = self.directory / "pi config"
+        instructions = self.directory / "AGENTS.md"
+        instructions.touch()
+        (self.directory / ".env").touch()
+        self.env.update(PI_CONFIG_DIR=str(config), AGENTS_MD_PATH=str(instructions), AGENT_PORT="true")
+
+        _, commands = self.run_script(str(ROOT / "d_pi"))
+        compose = next(command for command in commands if command[1] == "compose")
+        self.assertIn(f"{config}:/home/agent/.pi", compose)
+        self.assertIn(f"{self.env['HOME']}/.agents:/home/agent/.agents", compose)
+        self.assertIn(f"{instructions}:/home/agent/.pi/agent/AGENTS.md:ro", compose)
+        self.assertIn(f"/dev/null:/workspace/{self.directory.name}/.env:ro", compose)
+        self.assertIn("5175:5175", compose)
 
     def test_launchers_stop_container_only_when_agent_session_ended(self):
         for session, stopped in (("0", True), ("1", False)):

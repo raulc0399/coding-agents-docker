@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+source "${SCRIPT_DIR}/lib/env_mounts.sh"
+
+COMPOSE_FILE="${SCRIPT_DIR}/pi/docker-compose.yml"
+HOST_WORKDIR="$(pwd)"
+PROJECT_NAME="$(basename "${HOST_WORKDIR}")"
+CONTAINER_WORKDIR="/workspace/${PROJECT_NAME}"
+
+RUNNING_CONTAINER=""
+find_agent_container pi "${HOST_WORKDIR}" RUNNING_CONTAINER
+
+CONTAINER_NAME=""
+ATTACH="false"
+resolve_container_name "d-pi-${PROJECT_NAME}" CONTAINER_NAME "${RUNNING_CONTAINER}" ATTACH
+if [[ "${ATTACH}" == "true" ]]; then
+  docker exec -it "${CONTAINER_NAME}" pi-entrypoint || true
+  stop_agent_container_if_done "${CONTAINER_NAME}" pi
+  exit 0
+fi
+
+# Build /dev/null overlay mounts for secret files
+ENV_MOUNTS=()
+env_null_mounts "${HOST_WORKDIR}" ENV_MOUNTS
+PI_CONFIG_DIR="${PI_CONFIG_DIR:-${HOME}/.pi}"
+if [[ "${PI_CONFIG_DIR}" == ~* ]]; then
+  PI_CONFIG_DIR="${HOME}${PI_CONFIG_DIR#"~"}"
+fi
+CONFIG_MOUNT=()
+agent_config_mount_args "${PI_CONFIG_DIR}" "/home/agent/.pi" CONFIG_MOUNT
+mkdir -p "${PI_CONFIG_DIR}/agent"
+AZURE_MOUNT=()
+agent_config_mount_args "${AZURE_CONFIG_DIR:-${HOME}/.azure}" "/home/agent/.azure" AZURE_MOUNT
+TERRAFORM_MOUNT=()
+agent_config_mount_args "${HOME}/.terraform.d" "/home/agent/.terraform.d" TERRAFORM_MOUNT
+TERRAFORM_CONFIG_MOUNT=()
+agent_config_file_mount_args "${TF_CLI_CONFIG_FILE:-${HOME}/.terraformrc}" "/home/agent/.terraformrc" TERRAFORM_CONFIG_MOUNT
+AGENTS_MOUNT=()
+agent_config_mount_args "${HOME}/.agents" "/home/agent/.agents" AGENTS_MOUNT
+AGENT_ARGS=()
+agent_instructions_args "${HOST_WORKDIR}" "/home/agent/.pi/agent/AGENTS.md" AGENT_ARGS
+PORT_ARGS=()
+agent_port_args PORT_ARGS
+
+# Load the host MCP token for the Pi container.
+HOST_MCP_TOKEN="$(<"${HOME}/.config/mcp-runner/token")"
+
+export HOST_UID="$(id -u)"
+export HOST_GID="$(id -g)"
+export HOST_WORKDIR
+export CONTAINER_WORKDIR
+export HOST_MCP_TOKEN
+
+docker compose -f "${COMPOSE_FILE}" run --rm -d --entrypoint sleep --name "${CONTAINER_NAME}" \
+  --label "${AGENT_CONTAINER_LABEL}=pi" \
+  --label "${AGENT_WORKDIR_LABEL}=${HOST_WORKDIR}" \
+  "${ENV_MOUNTS[@]+"${ENV_MOUNTS[@]}"}" \
+  "${CONFIG_MOUNT[@]+"${CONFIG_MOUNT[@]}"}" \
+  "${AZURE_MOUNT[@]+"${AZURE_MOUNT[@]}"}" \
+  "${TERRAFORM_MOUNT[@]+"${TERRAFORM_MOUNT[@]}"}" \
+  "${TERRAFORM_CONFIG_MOUNT[@]+"${TERRAFORM_CONFIG_MOUNT[@]}"}" \
+  "${AGENTS_MOUNT[@]+"${AGENTS_MOUNT[@]}"}" \
+  "${AGENT_ARGS[@]+"${AGENT_ARGS[@]}"}" \
+  "${PORT_ARGS[@]+"${PORT_ARGS[@]}"}" \
+  pi infinity >/dev/null
+
+docker exec -it "${CONTAINER_NAME}" pi-entrypoint || true
+stop_agent_container_if_done "${CONTAINER_NAME}" pi

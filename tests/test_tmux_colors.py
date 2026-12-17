@@ -24,7 +24,7 @@ class TmuxColorTests(unittest.TestCase):
         destination.write_text(config)
 
     def test_attached_clients_support_rgb_and_panes_support_256_colors(self):
-        for agent in ("claude", "codex"):
+        for agent in ("claude", "codex", "pi"):
             with self.subTest(agent=agent), tempfile.TemporaryDirectory(prefix="tmux-colors-") as directory:
                 config = Path(directory) / "tmux.conf"
                 self.write_config(agent, config)
