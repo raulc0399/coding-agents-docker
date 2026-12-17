@@ -11,7 +11,8 @@ FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git curl ca-certificates gnupg ripgrep jq less unzip make build-essential poppler-utils procps tmux \
     php-cli composer chromium fonts-liberation \
-    python3 python3-pip python3-venv
+    python3 python3-pip python3-venv \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN printf '%s\n' \
     'set -g default-terminal "screen-256color"' \
@@ -20,24 +21,28 @@ RUN printf '%s\n' \
 
 RUN curl -fsSL https://aka.ms/InstallAzureCLIDeb -o /tmp/install-azure-cli.sh \
     && bash /tmp/install-azure-cli.sh \
-    && rm /tmp/install-azure-cli.sh
+    && rm /tmp/install-azure-cli.sh \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://apt.releases.hashicorp.com/gpg -o /tmp/hashicorp.asc \
     && gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg /tmp/hashicorp.asc \
     && . /etc/os-release \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/hashicorp.list \
     && apt-get update && apt-get install -y --no-install-recommends terraform \
-    && rm /tmp/hashicorp.asc
+    && rm /tmp/hashicorp.asc \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
-    && apt-get update && apt-get install -y --no-install-recommends gh
+    && apt-get update && apt-get install -y --no-install-recommends gh \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://packages.sury.org/php/apt.gpg -o /usr/share/keyrings/sury-php-archive-keyring.gpg \
     && . /etc/os-release \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/sury-php-archive-keyring.gpg] https://packages.sury.org/php/ ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/sury-php.list \
     && apt-get update && apt-get install -y --no-install-recommends php8.4-cli php8.4-intl php8.4-mbstring \
-    && update-alternatives --set php /usr/bin/php8.4
+    && update-alternatives --set php /usr/bin/php8.4 \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 ARG UID=1000
 ARG GID=1000
@@ -60,12 +65,15 @@ RUN curl -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh \
 
 RUN npm config set prefix "${HOME}/.local" \
     && npm install -g typescript tsx agent-browser@0.39.0 agent-device@0.21.24 \
+    && npm cache clean --force \
     && curl -LsSf https://astral.sh/uv/install.sh | sh \
-    && uv tool install ruff@latest \
-    && export PI_CODING_AGENT_DIR="${HOME}/.local/share/pi" \
+    && uv tool install ruff@latest
+
+RUN export PI_CODING_AGENT_DIR="${HOME}/.local/share/pi" \
     && curl -fsSL https://pi.dev/install.sh | sh \
     && unset PI_CODING_AGENT_DIR \
-    && pi --version
+    && pi --version \
+    && npm cache clean --force
 
 COPY --from=prism-build /src/target/release/prism /usr/local/bin/prism
 COPY --chown=${UID}:${GID} entrypoint.sh /usr/local/bin/pi-entrypoint
