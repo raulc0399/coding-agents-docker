@@ -133,7 +133,7 @@ class TmuxStartupTests(unittest.TestCase):
         _, commands = self.run_script(str(installed))
         for agent in CLI_FLAGS:
             self.assertIn(["docker", "compose", "-f", str(ROOT / agent / "docker-compose.yml"),
-                           "build", "--pull", "--no-cache"], commands)
+                           "build", "--pull"], commands)
 
     def test_pi_mounts_config_instructions_and_masks_secrets(self):
         config = self.directory / "pi config"
