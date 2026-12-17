@@ -19,4 +19,4 @@ if [[ -n "${provider}" ]]; then
   printf 'Pi provider %s: %s\n' "${provider}" "${readiness}"
 fi
 
-exec tmux -u new -A -s pi pi
+exec tmux -u new -A -s pi pi --tui-mode regular

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI_FLAGS = {
     "claude": ["--dangerously-skip-permissions"],
     "codex": ["--no-daemon", "--no-alt-screen", "--dangerously-bypass-approvals-and-sandbox"],
-    "pi": [],
+    "pi": ["--tui-mode", "regular"],
 }
 MOCK_COMMAND = """#!/usr/bin/env python3
 import json
