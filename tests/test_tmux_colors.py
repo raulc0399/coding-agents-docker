@@ -17,9 +17,10 @@ class TmuxColorTests(unittest.TestCase):
         dockerfile = (ROOT / agent / "Dockerfile").read_text().replace("\\\n", "")
         config = ""
         for instruction in dockerfile.splitlines():
-            if instruction.startswith("RUN ") and instruction.endswith(" > /etc/tmux.conf"):
+            if instruction.startswith("RUN printf ") and instruction.endswith((" > /etc/tmux.conf", " >> /etc/tmux.conf")):
                 # Evaluate the image's config writer without writing to the host's /etc.
-                command = instruction[4:].removesuffix(" > /etc/tmux.conf")
+                command = instruction[4:].rsplit(" ", 2)[0]
+                self.assertNotIn("/etc/tmux.conf", command)
                 config += subprocess.check_output(["sh", "-c", command], text=True)
         destination.write_text(config)
 
@@ -54,6 +55,10 @@ class TmuxColorTests(unittest.TestCase):
                     focus_events = subprocess.check_output(
                         [*command, "show-options", "-sv", "focus-events"], env=env, text=True).strip()
                     self.assertEqual(focus_events, "on")
+                    if agent == "pi":
+                        extended_keys = subprocess.check_output(
+                            [*command, "show-options", "-sv", "extended-keys"], env=env, text=True).strip()
+                        self.assertEqual(extended_keys, "on")
                 finally:
                     subprocess.run([*command, "kill-server"], env=env, capture_output=True)
                     client.wait(timeout=5)

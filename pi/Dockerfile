@@ -10,7 +10,7 @@ FROM node:24-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git curl ca-certificates gnupg ripgrep jq less unzip make build-essential poppler-utils procps tmux \
-    php-cli composer chromium fonts-liberation \
+    chromium fonts-liberation \
     python3 python3-pip python3-venv \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
@@ -54,20 +54,20 @@ RUN getent group ${GID} >/dev/null 2>&1 || groupadd -g ${GID} agent \
 USER ${UID}
 ENV HOME=/home/agent
 ENV LANG=C.UTF-8
-ENV PATH=/home/agent/.cargo/bin:/home/agent/.local/bin:$PATH
+ENV PATH=/home/agent/.local/bin:$PATH
 ENV AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
 WORKDIR /workspace
-
-ARG RUST_VERSION=1.99.1
-RUN curl -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh \
-    && sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain ${RUST_VERSION} --no-modify-path \
-    && rm /tmp/rustup-init.sh
 
 RUN npm config set prefix "${HOME}/.local" \
     && npm install -g typescript tsx agent-browser@0.39.0 agent-device@0.21.24 \
     && npm cache clean --force \
     && curl -LsSf https://astral.sh/uv/install.sh | sh \
-    && uv tool install ruff@latest
+    && uv tool install ruff@latest \
+    && uv cache clean
+
+USER root
+RUN printf '%s\n' 'set -g extended-keys on' >> /etc/tmux.conf
+USER ${UID}
 
 RUN export PI_CODING_AGENT_DIR="${HOME}/.local/share/pi" \
     && curl -fsSL https://pi.dev/install.sh | sh \
@@ -76,6 +76,7 @@ RUN export PI_CODING_AGENT_DIR="${HOME}/.local/share/pi" \
     && npm cache clean --force
 
 COPY --from=prism-build /src/target/release/prism /usr/local/bin/prism
+COPY --from=composer/composer:2-bin /composer /usr/bin/composer
 COPY --chown=${UID}:${GID} entrypoint.sh /usr/local/bin/pi-entrypoint
 RUN chmod +x /usr/local/bin/pi-entrypoint
 
